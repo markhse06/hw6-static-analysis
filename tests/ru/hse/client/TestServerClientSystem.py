@@ -7,18 +7,23 @@ import urllib.request
 import pytest
 from subprocess import Popen, PIPE
 from pathlib import Path
-from random import randef _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
+from random import randint
+
+from ru.hse.client.Client import Client
+
+
+def _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
     deadline = time.time() + timeout_s
     url = f"http://{host}:{port}/register"
     body = json.dumps({"login": None, "password": None}).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
 
     while time.time() < deadline:
+        request = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
         try:
             with urllib.request.urlopen(request, timeout=0.5) as response:
                 if response.status != 404:
@@ -26,6 +31,7 @@ from random import randef _wait_port(host: str, port: int, timeout_s: float = 10
         except urllib.error.HTTPError as error:
             if error.code != 404:
                 return
+            error.close()
         except (urllib.error.URLError, OSError):
             pass
         time.sleep(0.1)
@@ -34,9 +40,6 @@ from random import randef _wait_port(host: str, port: int, timeout_s: float = 10
         f"Server route POST /register was not ready on {host}:{port} "
         f"within {timeout_s}s"
     )
-
-ot start on {host}:{port} within {timeout_s}s")
-
 
 class TestServerClientSystem:
     @pytest.fixture(scope="module", autouse=True)
