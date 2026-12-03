@@ -1,4 +1,4 @@
-import os
+﻿import os
 import time
 import socket
 import pytest
@@ -32,8 +32,13 @@ class TestServerClientSystem:
         server_dir = project_root / "server"
         jar_path = server_dir / "HomeTask04Java.jar"
 
+        with socket.socket() as port_socket:
+            port_socket.bind(("127.0.0.1", 0))
+            port = port_socket.getsockname()[1]
+
+        os.environ["SERVER_URL"] = f"http://127.0.0.1:{port}"
         process = Popen(
-            ["java", "-jar", jar_path.name],
+            ["java", "-jar", jar_path.name, str(port)],
             cwd=str(server_dir),
             stdin=PIPE,
             stdout=PIPE,
@@ -41,30 +46,20 @@ class TestServerClientSystem:
             text=True,
         )
 
-
-        _wait_port("127.0.0.1", 7000, timeout_s=12)
-
-        yield "local-server"
-
         try:
-            if process.stdin:
-                process.stdin.write("stop\n")
-                process.stdin.flush()
-        except Exception:
-            pass
-
-        try:
-            process.wait(timeout=5)
-        except Exception:
-            try:
-                process.terminate()
-                process.wait(timeout=3)
-            except Exception:
+            _wait_port("127.0.0.1", port, timeout_s=12)
+            yield "local-server"
+        finally:
+            os.environ.pop("SERVER_URL", None)
+            if process.poll() is None:
                 try:
-                    process.kill()
+                    if process.stdin:
+                        process.stdin.write("stop\n")
+                        process.stdin.flush()
+                    process.wait(timeout=5)
                 except Exception:
-                    pass
-
+                    process.terminate()
+                    process.wait(timeout=3)
     def setup_method(self):
         self.client = Client(os.getenv("SERVER_URL", "http://localhost:7000"), None)
 
