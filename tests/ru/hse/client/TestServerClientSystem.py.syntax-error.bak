@@ -1,0 +1,112 @@
+﻿import os
+import time
+import socket
+import json
+import urllib.error
+import urllib.request
+import pytest
+from subprocess import Popen, PIPE
+from pathlib import Path
+from random import randef _wait_port(host: str, port: int, timeout_s: float = 10.0) -> None:
+    deadline = time.time() + timeout_s
+    url = f"http://{host}:{port}/register"
+    body = json.dumps({"login": None, "password": None}).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(request, timeout=0.5) as response:
+                if response.status != 404:
+                    return
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                return
+        except (urllib.error.URLError, OSError):
+            pass
+        time.sleep(0.1)
+
+    raise RuntimeError(
+        f"Server route POST /register was not ready on {host}:{port} "
+        f"within {timeout_s}s"
+    )
+
+ot start on {host}:{port} within {timeout_s}s")
+
+
+class TestServerClientSystem:
+    @pytest.fixture(scope="module", autouse=True)
+    def server_for_tests(self):
+        server_url = os.getenv("SERVER_URL")
+        if server_url:
+            yield "external-server"
+            return
+
+        project_root = Path(__file__).resolve().parents[4]
+        server_dir = project_root / "server"
+        jar_path = server_dir / "HomeTask04Java.jar"
+
+        with socket.socket() as port_socket:
+            port_socket.bind(("127.0.0.1", 0))
+            port = port_socket.getsockname()[1]
+
+        os.environ["SERVER_URL"] = f"http://127.0.0.1:{port}"
+        process = Popen(
+            ["java", "-jar", jar_path.name, str(port)],
+            cwd=str(server_dir),
+            stdin=PIPE,
+            stdout=PIPE,
+            stderr=PIPE,
+            text=True,
+        )
+
+        try:
+            _wait_port("127.0.0.1", port, timeout_s=12)
+            yield "local-server"
+        finally:
+            os.environ.pop("SERVER_URL", None)
+            if process.poll() is None:
+                try:
+                    if process.stdin:
+                        process.stdin.write("stop\n")
+                        process.stdin.flush()
+                    process.wait(timeout=5)
+                except Exception:
+                    process.terminate()
+                    process.wait(timeout=3)
+    def setup_method(self):
+        self.client = Client(os.getenv("SERVER_URL", "http://localhost:7000"), None)
+
+    def test_client_register_success(self):
+        #arrange
+        rand_value = randint(0, 2000)
+        login = f"loginRegisterCorrect_{rand_value}"
+
+        #act
+        account = self.client.register(login, "somePassword")
+
+        #assert
+        assert account is not None
+        assert account.active_session is not None
+
+        self.client.logout(account)
+
+    def test_client_login_success(self):
+        #arrange
+        rand_value = randint(0, 2000)
+        login = f"loginCorrectForRelogin_{rand_value}"
+        account = self.client.register(login, "somePassword")
+        self.client.logout(account)
+
+        #act
+        account = self.client.login(login, "somePassword")
+
+        #assert
+        assert account is not None
+        assert account.active_session is not None
+
+        self.client.logout(account)
