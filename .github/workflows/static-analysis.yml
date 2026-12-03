@@ -1,0 +1,92 @@
+name: Static analysis
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java for system tests
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install project and analysis dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      - name: Start factual report
+        run: |
+          {
+            echo "# Static analysis run"
+            echo
+            echo "Commit: $GITHUB_SHA"
+            echo
+            echo "Checks ran in the required order. Each section contains the unfiltered console output."
+          } > ci-report.md
+
+      - name: 1. Black formatting check
+        run: |
+          echo -e "\n## 1. black --check --diff src\n" >> ci-report.md
+          set -o pipefail
+          black --check --diff src 2>&1 | tee -a ci-report.md
+
+      - name: 2. Flake8 style and basic errors
+        run: |
+          echo -e "\n## 2. flake8 src --extend-ignore=CCR001\n" >> ci-report.md
+          set -o pipefail
+          flake8 src --extend-ignore=CCR001 2>&1 | tee -a ci-report.md
+
+      - name: 3. Flake8 cognitive complexity
+        run: |
+          echo -e "\n## 3. flake8 src --max-cognitive-complexity=7 --select=CCR001\n" >> ci-report.md
+          set -o pipefail
+          flake8 src --max-cognitive-complexity=7 --select=CCR001 2>&1 | tee -a ci-report.md
+
+      - name: 4. Pyrefly type check
+        run: |
+          echo -e "\n## 4. pyrefly check\n" >> ci-report.md
+          set -o pipefail
+          pyrefly check 2>&1 | tee -a ci-report.md
+
+      - name: 5. Vulture dead-code check
+        run: |
+          echo -e "\n## 5. vulture src tests vulture_whitelist.py\n" >> ci-report.md
+          set -o pipefail
+          vulture src tests vulture_whitelist.py 2>&1 | tee -a ci-report.md
+
+      - name: 6. Bandit security scan
+        run: |
+          echo -e "\n## 6. bandit -r src\n" >> ci-report.md
+          set -o pipefail
+          bandit -r src 2>&1 | tee -a ci-report.md
+
+      - name: 7. Unit and system tests
+        run: |
+          echo -e "\n## 7. pytest -q\n" >> ci-report.md
+          set -o pipefail
+          pytest -q 2>&1 | tee -a ci-report.md
+
+      - name: Upload factual report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: static-analysis-report
+          path: ci-report.md
+          if-no-files-found: warn
+          retention-days: 30

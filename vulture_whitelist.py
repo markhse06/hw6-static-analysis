@@ -1,0 +1,21 @@
+# Public interface required by the authorization source contract.
+ApiClient.ping
+IAuthorizationSource.ping
+
+# Public response singletons are part of the Java-compatible response API.
+OperationResponse.ACCOUNT_MANAGER_RESPONSE
+OperationResponse.NO_USER_INCORRECT_PASSWORD_RESPONSE
+OperationResponse.UNDEFINED_ERROR_RESPONSE
+OperationResponse.NOT_LOGGED_RESPONSE
+OperationResponse.INCORRECT_SESSION_RESPONSE
+OperationResponse.SUCCEED_RESPONSE
+OperationResponse.NO_MONEY_RESPONSE
+OperationResponse.ENCODING_ERROR_RESPONSE
+OperationResponse.ALREADY_INITIATED_RESPONSE
+OperationResponse.NULL_ARGUMENT_EXCEPTION
+OperationResponse.CONNECTION_ERROR_RESPONSE
+
+# pytest discovers this fixture dynamically; Mock consumes these attributes.
+TestServerClientSystem.server_for_tests
+return_value
+side_effect
